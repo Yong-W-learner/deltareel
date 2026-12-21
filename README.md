@@ -6,7 +6,7 @@ See what changed, inspect the original output, and export a comparison people ca
 
 [![DeltaReel compares bat cache --help on Windows. Version 0.26.1 exits with 2, and version 0.27.0 displays help and exits with 0.](docs/assets/homepage.png)](review/sample-deltareel.mp4)
 
-[**Try the offline build**](review/index.html) · [Watch the 16-second demo](review/sample-deltareel.mp4) · [Browse examples](prototype/cases.html) · [简体中文](#简体中文)
+[**Try the offline build**](review/index.html) · [Watch the 16-second demo](review/sample-deltareel.mp4) · [Browse examples](prototype/cases.html) · [简体中文](#简体中文) · [MIT License](LICENSE)
 
 Download `review/index.html`, then open it in Chrome or Edge. It works offline without an account, telemetry, or a watermark. The current build runs in the browser. CLI commands are planned in [PLAN.md](PLAN.md).
 

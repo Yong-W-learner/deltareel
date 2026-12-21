@@ -1,6 +1,12 @@
-"""Windows concept film. Requires Node, Pillow, imageio-ffmpeg and Microsoft YaHei."""
+"""Render the concept film with Node, Pillow and imageio-ffmpeg."""
+import functools
+import json
+import os
 from pathlib import Path
-import json, subprocess, functools, tempfile
+import subprocess
+import sys
+import tempfile
+import warnings
 from PIL import Image, ImageDraw, ImageFont
 import imageio_ffmpeg as ff
 root=Path(__file__).resolve().parent
@@ -17,14 +23,55 @@ with tempfile.TemporaryDirectory() as folder:
 a,b=runs.values()
 assert (a['stdout'],b['stdout'],a['exit'],b['exit'])==('limit = 10\n','limit = 0\n',0,0)
 @functools.lru_cache(None)
-def font(n,f):
-    return ImageFont.truetype('C:/Windows/Fonts/'+f,n)
+def font(size, monospace=False):
+    windows = Path(os.environ.get('WINDIR', 'C:/Windows')) / 'Fonts'
+    if sys.platform == 'win32':
+        candidates = [windows / 'consolab.ttf', windows / 'courbd.ttf'] if monospace else [
+            windows / 'msyhbd.ttc', windows / 'msyh.ttc', windows / 'simhei.ttf']
+    elif sys.platform == 'darwin':
+        candidates = [
+            '/System/Library/Fonts/Menlo.ttc',
+            '/System/Library/Fonts/Monaco.ttf',
+        ] if monospace else [
+            '/System/Library/Fonts/PingFang.ttc',
+            '/System/Library/Fonts/STHeiti Medium.ttc',
+            '/Library/Fonts/Arial Unicode.ttf',
+        ]
+    else:
+        candidates = [
+            '/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf',
+            '/usr/share/fonts/dejavu-sans-mono-fonts/DejaVuSansMono-Bold.ttf',
+            'DejaVuSansMono-Bold.ttf',
+        ] if monospace else [
+            '/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc',
+            '/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc',
+            '/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc',
+            '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
+            'DejaVuSans-Bold.ttf',
+        ]
+    for candidate in candidates:
+        try:
+            return ImageFont.truetype(str(candidate), size)
+        except OSError:
+            continue
+    role = 'monospace' if monospace else 'caption'
+    warnings.warn(f'No {role} font found. Using Pillow\'s default font. '
+                  'Install Noto Sans CJK for readable Chinese text.', RuntimeWarning)
+    try:
+        return ImageFont.load_default(size=size)
+    except TypeError:
+        return ImageFont.load_default()
 ink='#171914'
 green='#bffc60'
-def label(x,y,s,n,color=ink,f='msyhbd.ttc'):
-    d.text((x,y),s,font=font(n,f),fill=color,anchor='lt')
+def label(x,y,s,n,color=ink,monospace=False):
+    face = font(n, monospace)
+    try:
+        d.text((x,y),s,font=face,fill=color,anchor='lt')
+    except UnicodeEncodeError:
+        # Older Pillow bitmap defaults accept only Latin-1.
+        d.text((x,y),s.encode('latin-1','replace').decode('latin-1'),font=face,fill=color)
 def mono(x,y,s,n,color=ink):
-    label(x,y,s,n,color,'consolab.ttf')
+    label(x,y,s,n,color,monospace=True)
 def ease(x):
     return 1-(1-max(0,min(1,x)))**3
 w=ff.write_frames(str(root/'zero.mp4'),(1280,720),fps=24,codec='libx264',quality=8,macro_block_size=1)
