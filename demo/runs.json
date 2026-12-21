@@ -1,0 +1,24 @@
+{
+  "before": {
+    "argv": [
+      "node",
+      "limit.cjs",
+      "0"
+    ],
+    "stdout": "limit = 10\n",
+    "stderr": "",
+    "exit": 0,
+    "source": "before.cjs"
+  },
+  "after": {
+    "argv": [
+      "node",
+      "limit.cjs",
+      "0"
+    ],
+    "stdout": "limit = 0\n",
+    "stderr": "",
+    "exit": 0,
+    "source": "after.cjs"
+  }
+}

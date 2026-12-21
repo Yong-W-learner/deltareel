@@ -1,0 +1,9 @@
+project,case,release_tag,contact_handle,public_role,channel,draft_status,sent_utc,reply_utc,can_provide_pair,pair_received,pair_valid,source_kind,minutes_to_find_old,minutes_to_capture,comprehension,placement_intent,placement_url,placement_format,approver,public_approved,published_url,blocker,followup,notes,outreach_url,attachment_url,last_checked_utc,reply_count
+bat,bat,v0.27.0,Amilliox,change_author,GitHub Discussions / Show and tell,sent,2026-12-21T08:38:58Z,,,,,,,,,,,,,,,,"Local daily check for 7 days, automation 6695af27-f2d8-4bf5-8786-ba4f753a9dbd.",Public post mentions Amilliox. Asked about v0.27.0 release fix entry or a future release. Initial comments count 0.,https://github.com/sharkdp/bat/discussions/4264,https://gist.github.com/Yong-W-learner/5799db29dab8d14ed16bc7a33d831835,2026-12-21T08:41:23+00:00,0
+ripgrep,ripgrep,16.0.0,BurntSushi,maintainer,GitHub Discussions / General,human_authorship_required,,,,,,,,,,,,,,,,Project AI policy requires human-written maintainer communications.,,English offline attachment and feedback at research/outreach-live.,,,,
+uv,uv,0.13.17,EliteTK,change_author,Astral Discord / channel unverified,channel_unverified,,,,,,,,,,,,,,,,GitHub Discussions disabled and GitHub AI policy requires human-written communications. Official Discord invite loaded a Discord URL but channel access could not be verified.,,English offline attachment and feedback at research/outreach-live.,,,,
+Basic Memory,,v1.1.0,phernandez,change_author,,draft,,,,,,,,,,,,,,,,,,,,,,
+GitLab CLI,,v1.140.0,Jay McCure,change_author,,draft,,,,,,,,,,,,,,,,,,,,,,
+clap,,v4.6.10,epage,release_commit_author,,draft,,,,,,,,,,,,,,,,,,,,,,
+Snapbox,,1.2.2,epage,release_commit_author,,hold,,,,,,,,,,,,,,,,,,,,,,
+lazydolt,,,aspiers,repo_owner,,hold,,,,,,,,,,,,,,,,,,,,,,

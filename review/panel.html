@@ -1,0 +1,21 @@
+<div class="review-actions">
+  <button id="new-work" type="button">新建对照</button>
+  <button id="open-work" type="button">打开 JSON</button>
+  <input id="work-file" type="file" accept=".json,application/json" hidden>
+  <button id="open-before" type="button">载入旧版文本</button>
+  <button id="open-after" type="button">载入新版文本</button>
+  <input id="text-file" type="file" accept=".txt,.log,.out,text/plain" hidden>
+</div>
+<p id="work-message" role="status"></p>
+<details id="share-panel">
+  <summary>保存工程与导出成品</summary>
+  <p>工程保留两侧完整输入。分享页和视频只取当前选中的差异、命令与退出码。请先检查这些内容再分享。</p>
+  <div class="review-actions">
+    <button id="project-export" type="button">保存工程 JSON</button>
+    <button id="html-export" type="button">导出分享页</button>
+    <button id="video-export" type="button">导出 16 秒视频</button>
+    <button id="video-cancel" type="button" hidden>取消视频导出</button>
+  </div>
+  <p id="export-message" role="status"></p>
+</details>
+<p id="status" role="status"></p>

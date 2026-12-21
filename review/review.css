@@ -1,0 +1,12 @@
+[hidden]{display:none!important}a{color:inherit;text-underline-offset:3px}
+header{align-items:center}header strong{font-size:19px;letter-spacing:-.03em}.review-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+#share-panel{padding:9px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin:12px 0}#share-panel p{margin:8px 0;font-size:14px}
+#work-message:empty,#export-message:empty{display:none}
+#work-title{max-width:540px;margin:4px 0 12px}
+#status{font-size:14px;color:var(--muted);margin-top:14px}
+#stage{box-shadow:0 3px 0 #e4e2d8}
+#stage p:has(#command:empty),#caption:empty{display:none}
+#caption{margin-top:10px}
+#inputs .grid{align-items:start}
+#inputs fieldset label{margin-top:8px}
+#inputs fieldset label:first-of-type{margin-top:0}

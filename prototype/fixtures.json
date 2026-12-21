@@ -1,0 +1,64 @@
+{
+  "zero": {
+    "before": {
+      "argv": [
+        "node",
+        "zero.cjs",
+        "0"
+      ],
+      "stdout": "limit = 10\n",
+      "stderr": "",
+      "exit": 0
+    },
+    "after": {
+      "argv": [
+        "node",
+        "zero.cjs",
+        "0"
+      ],
+      "stdout": "limit = 0\n",
+      "stderr": "",
+      "exit": 0
+    }
+  },
+  "diagnostic": {
+    "before": {
+      "argv": [
+        "node",
+        "diagnostic.cjs"
+      ],
+      "stdout": "",
+      "stderr": "Invalid config\n",
+      "exit": 1
+    },
+    "after": {
+      "argv": [
+        "node",
+        "diagnostic.cjs"
+      ],
+      "stdout": "",
+      "stderr": "demo.conf:2:1: expected key=value\n",
+      "exit": 1
+    }
+  },
+  "exit": {
+    "before": {
+      "argv": [
+        "node",
+        "exit.cjs"
+      ],
+      "stdout": "validation failed\n",
+      "stderr": "",
+      "exit": 0
+    },
+    "after": {
+      "argv": [
+        "node",
+        "exit.cjs"
+      ],
+      "stdout": "validation failed\n",
+      "stderr": "",
+      "exit": 1
+    }
+  }
+}

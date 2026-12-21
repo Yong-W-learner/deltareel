@@ -1,0 +1,96 @@
+[
+  {
+    "id": "zero-argv",
+    "type": "observation",
+    "textZh": "两份实际运行记录的最后一个命令参数都是字符串 0。",
+    "textEn": "The final CLI argument in both run records is the string 0.",
+    "refs": [
+      {
+        "file": "demo/runs.json",
+        "field": "before.argv.2",
+        "value": "0"
+      },
+      {
+        "file": "demo/runs.json",
+        "field": "after.argv.2",
+        "value": "0"
+      }
+    ],
+    "limits": "记录不证明任意第三方环境一致。"
+  },
+  {
+    "id": "zero-stdout",
+    "type": "observation",
+    "textZh": "旧版标准输出为 limit = 10，新版为 limit = 0。",
+    "textEn": "The old version prints limit = 10 and the new version prints limit = 0.",
+    "refs": [
+      {
+        "file": "demo/runs.json",
+        "field": "before.stdout",
+        "value": "limit = 10\n"
+      },
+      {
+        "file": "demo/runs.json",
+        "field": "after.stdout",
+        "value": "limit = 0\n"
+      }
+    ],
+    "limits": "只覆盖这个用例。"
+  },
+  {
+    "id": "zero-exit",
+    "type": "observation",
+    "textZh": "退出码都是 0，标准错误均为空。",
+    "textEn": "Both exit codes are 0 and both stderr streams are empty.",
+    "refs": [
+      {
+        "file": "demo/runs.json",
+        "field": "before.exit",
+        "value": 0
+      },
+      {
+        "file": "demo/runs.json",
+        "field": "before.stderr",
+        "value": ""
+      },
+      {
+        "file": "demo/runs.json",
+        "field": "after.exit",
+        "value": 0
+      },
+      {
+        "file": "demo/runs.json",
+        "field": "after.stderr",
+        "value": ""
+      }
+    ],
+    "limits": "退出码相同不能用于推断输出相同。"
+  },
+  {
+    "id": "zero-code",
+    "type": "source_explanation",
+    "textZh": "Number 将字符串 0 转成数值 0。旧版用 || 选择默认值 10，新版用 ?? 保留数值 0。",
+    "textEn": "Number converts the string 0 to numeric 0. The old fallback with || yields 10; the new ?? expression keeps 0.",
+    "refs": [
+      {
+        "file": "demo/before.cjs",
+        "line": 1,
+        "value": "const limit = Number(process.argv[2]) || 10;"
+      },
+      {
+        "file": "demo/after.cjs",
+        "line": 1,
+        "value": "const limit = Number(process.argv[2]) ?? 10;"
+      }
+    ],
+    "limits": "输入缺失和非法文本可在 Number 转换后得到 NaN。不能据此说所有输入都修复了。"
+  },
+  {
+    "id": "zero-rejected",
+    "type": "unsupported",
+    "textZh": "拒绝三个标题：所有默认值问题已修复（只测零值）；新版缺参时自动回退（源码不能支持）；一次真实第三方发布事故（这是自有示例）。",
+    "textEn": "Reject claims of a complete fix, a missing-input fallback, or a third-party production incident.",
+    "refs": [],
+    "limits": "不可作为视频事实。"
+  }
+]

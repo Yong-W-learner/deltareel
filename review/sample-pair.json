@@ -1,0 +1,24 @@
+{
+  "schema": "pair.v1",
+  "title": "同一次配置校验，错误现在指向具体位置",
+  "before": {
+    "argv": [
+      "tool",
+      "check",
+      "demo.conf"
+    ],
+    "stdout": "Checking configuration\n",
+    "stderr": "Error: invalid configuration\n",
+    "exit": 1
+  },
+  "after": {
+    "argv": [
+      "tool",
+      "check",
+      "demo.conf"
+    ],
+    "stdout": "Checking configuration\n",
+    "stderr": "demo.conf:2:1: expected key=value\n",
+    "exit": 1
+  }
+}

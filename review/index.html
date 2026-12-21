@@ -1,0 +1,698 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DeltaReel · 评测版</title>
+<style>
+:root{color-scheme:light;--ink:#1b1d16;--paper:#f7f6ef;--line:#d4d3c7;--accent:#d8f482;--muted:#55594a}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.6 system-ui,sans-serif}
+main{max-width:1080px;margin:auto;padding:24px clamp(16px,4vw,48px) 56px}header{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;border-bottom:1px solid;padding-bottom:12px}header strong,code,pre,textarea{font-family:ui-monospace,Consolas,monospace}
+h1{font-size:clamp(29px,5vw,55px);letter-spacing:-.045em;line-height:1.14;margin:24px 0 8px}h2{font-size:20px;margin:0 0 10px}p{margin:0 0 12px}small,.sub{color:var(--muted)}button,select,input,textarea{font:inherit;color:inherit}button,select{background:#fff;border:1px solid var(--ink);padding:7px 12px;border-radius:4px}button{cursor:pointer}button:disabled{cursor:default;opacity:.55}.primary{background:var(--ink);color:white}.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0}.toolbar input[type=range]{flex:1;min-width:72px;accent-color:var(--ink)}:focus-visible{outline:3px solid #6b841c;outline-offset:3px}
+#stage{padding:clamp(15px,3vw,30px);background:#fff;border:1px solid var(--ink);border-radius:6px}#stage h2{font-size:clamp(20px,3vw,32px);line-height:1.28;overflow-wrap:anywhere}#caption{overflow-wrap:anywhere}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.side{padding:12px;border:1px solid var(--line);min-width:0}.side:last-child{border-top:4px solid #6b841c}.side:first-child{border-top:4px solid var(--ink)}#stage pre{margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:clamp(15px,2.5vw,24px);max-height:160px;overflow:auto}#stage[data-step="1"] .side:first-child,#stage[data-step="2"] .side:last-child{background:var(--accent)}
+#sources,form,#survey{border-top:1px solid var(--line);margin-top:22px;padding-top:16px}.sourcebox{max-height:240px;overflow:auto;margin:0;padding:0;list-style:none;background:white}.sourcebox li{white-space:pre-wrap;overflow-wrap:anywhere;padding:3px 8px}.sourcebox .active{background:var(--accent)}.line{display:inline-block;min-width:3ch;color:var(--muted);user-select:none}summary{cursor:pointer;font-weight:650}fieldset{border:1px solid var(--line);padding:10px;min-width:0}label{display:block;font-weight:600}textarea,input[type=text],input[type=number]{width:100%;border:1px solid #85877a;background:white;padding:6px;resize:vertical}textarea{min-height:85px}input[type=number]{max-width:130px}#status{min-height:1.5em}.tabs button[aria-pressed=true]{background:var(--accent)}#time{font-variant-numeric:tabular-nums}.source-label{font-size:14px}
+@media(max-width:560px){.grid{grid-template-columns:1fr}header{font-size:14px}}@media(prefers-reduced-motion:no-preference){.side{transition:background-color .23s}}
+</style>
+</head>
+<body><main>
+<header><strong>DeltaReel</strong><small>离线评测版</small></header>
+<h1>两次命令输出，哪里变了？</h1>
+<p class="sub">选择一处变化，播放对照动画，点击结论查看原文。</p>
+<div class="toolbar">
+<label for="example">示例</label>
+<select id="example"><option value="zero">零值被替换</option><option value="diagnostic">错误定位</option><option value="exit">仅退出码变化</option></select>
+<a href="#inputs">使用自己的输出</a>
+</div>
+<div class="review-actions">
+  <button id="new-work" type="button">新建对照</button>
+  <button id="open-work" type="button">打开 JSON</button>
+  <input id="work-file" type="file" accept=".json,application/json" hidden>
+  <button id="open-before" type="button">载入旧版文本</button>
+  <button id="open-after" type="button">载入新版文本</button>
+  <input id="text-file" type="file" accept=".txt,.log,.out,text/plain" hidden>
+</div>
+<p id="work-message" role="status"></p>
+<details id="share-panel">
+  <summary>保存工程与导出成品</summary>
+  <p>工程保留两侧完整输入。分享页和视频只取当前选中的差异、命令与退出码。请先检查这些内容再分享。</p>
+  <div class="review-actions">
+    <button id="project-export" type="button">保存工程 JSON</button>
+    <button id="html-export" type="button">导出分享页</button>
+    <button id="video-export" type="button">导出 16 秒视频</button>
+    <button id="video-cancel" type="button" hidden>取消视频导出</button>
+  </div>
+  <p id="export-message" role="status"></p>
+</details>
+<p id="status" role="status"></p>
+
+<div id="result" hidden>
+<div class="toolbar"><label for="changes">展示变化</label><select id="changes"></select></div>
+<section id="stage" aria-label="动画预览">
+<small id="origin"></small>
+<p id="provenance" class="source-label" hidden><a id="release-link">发布记录</a> · <a id="change-link">上游改动</a></p>
+<h2 id="title"></h2>
+<p><code id="command"></code></p>
+<div id="cards" class="grid"></div>
+<p id="caption"></p>
+<button id="evidence">查看对应原文</button>
+</section>
+<div class="toolbar">
+<button id="play" class="primary">播放</button>
+<input id="seek" type="range" min="0" max="16000" step="100" value="0" aria-label="播放进度">
+<span id="time">0.0 / 16 秒</span>
+</div>
+<div class="toolbar tabs" id="chapters" aria-label="跳到镜头"></div>
+<details id="sources"><summary>运行原文</summary><div id="source-grid" class="grid"></div></details>
+<div class="toolbar">
+<button id="save">下载差异 JSON</button>
+<small>文件包含所选原文片段，请在分享前核对。</small>
+</div>
+</div>
+<form id="inputs"><h2>用自己的输出试试</h2>
+<p class="sub">只在浏览器内处理输入。命令填写在对应一侧，退出码可留空。</p>
+<label for="work-title">演示标题（可选）</label>
+<input id="work-title" type="text" maxlength="100" placeholder="例如：帮助命令的退出码修复">
+<div id="editors" class="grid"></div>
+<div class="toolbar"><button type="submit" class="primary">对比输出</button><label><input type="checkbox" id="ignore-ansi" checked> 忽略 ANSI 颜色</label></div>
+</form>
+</main>
+<script id="fixtures" type="application/json">{"zero":{"before":{"argv":["node","zero.cjs","0"],"stdout":"limit = 10\n","stderr":"","exit":0},"after":{"argv":["node","zero.cjs","0"],"stdout":"limit = 0\n","stderr":"","exit":0}},"diagnostic":{"before":{"argv":["node","diagnostic.cjs"],"stdout":"","stderr":"Invalid config\n","exit":1},"after":{"argv":["node","diagnostic.cjs"],"stdout":"","stderr":"demo.conf:2:1: expected key=value\n","exit":1}},"exit":{"before":{"argv":["node","exit.cjs"],"stdout":"validation failed\n","stderr":"","exit":0},"after":{"argv":["node","exit.cjs"],"stdout":"validation failed\n","stderr":"","exit":1}},"bat":{"meta":{"label":"bat \u00b7 \u5e2e\u52a9\u547d\u4ee4\u9000\u51fa\u7801","versions":["v0.26.1","v0.27.0"],"repo":"sharkdp/bat","source":"https://github.com/sharkdp/bat/pull/3837","argv":["bat","cache","--help"],"title":"\u540c\u4e00\u4e2a\u5e2e\u52a9\u547d\u4ee4\uff0c\u9000\u51fa\u7801\u4ece 2 \u53d8\u4e3a 0","evidence":"official-binary-reproduction","platform":"Windows x86_64","release":"https://github.com/sharkdp/bat/releases/tag/v0.27.0"},"before":{"argv":["bat","cache","--help"],"version":"v0.26.1","version_output":"bat 0.26.1 (979ba22)","sha256":"9ea9f7ab1c27aa5c9390e91543f9f47c6bd17bc53f3e30ac9db762f28f55c4fd","stdout":"","stderr":"error: unexpected argument '--help' found\n\nUsage: bat.exe cache [OPTIONS] \u003c--build|--clear>\n","exit":2},"after":{"argv":["bat","cache","--help"],"version":"v0.27.0","version_output":"bat 0.27.0 (a1a7917)","sha256":"2bbc1d075854847671e92646fa3b8df65265683d82a4e0011dfbcd87e94b40f4","stdout":"Modify the syntax-definition and theme cache\n\nUsage: bat.exe cache [OPTIONS]\n\nOptions:\n  -h, --help\n          Print help\n\n  -b, --build\n          Initialize (or update) the syntax/theme cache by loading from the source directory\n          (default: the configuration directory).\n\n  -c, --clear\n          Remove the cached syntax definitions and themes.\n\n      --source \u003cdir>\n          Use a different directory to load syntaxes and themes from.\n\n      --target \u003cdir>\n          Use a different directory to store the cached syntax and theme set.\n\n      --blank\n          Create completely new syntax and theme sets (instead of appending to the default sets).\n\n      --acknowledgements\n          Build acknowledgements.bin.\n","stderr":"","exit":0}},"ripgrep":{"meta":{"label":"ripgrep \u00b7 \u5339\u914d\u4e0e\u4e0a\u4e0b\u6587","versions":["15.2.0","16.0.0"],"repo":"BurntSushi/ripgrep","source":"https://github.com/BurntSushi/ripgrep/issues/3593","argv":["rg","--no-config","--color","never","-n","-v","-m","2","-A","1","\\Afoo","h.log"],"title":"\u53ea\u8bf7\u6c42\u4e24\u6761\u5339\u914d\uff0c\u65e7\u7248\u5374\u6253\u5370\u4e86\u516d\u884c","evidence":"official-binary-reproduction","platform":"Windows x86_64","release":"https://github.com/BurntSushi/ripgrep/releases/tag/16.0.0"},"before":{"argv":["rg","--no-config","--color","never","-n","-v","-m","2","-A","1","\\Afoo","h.log"],"version":"15.2.0","version_output":"ripgrep 15.2.0 (rev e89fff89ac)","sha256":"14231169855ec5205cf5a1b6f1db358ff4aed4247c86b69ce8aae647c77f6680","stdout":"1:a\n2:b\n3:foo\n4:c\n5:foo\n6:d\n","stderr":"","exit":0},"after":{"argv":["rg","--no-config","--color","never","-n","-v","-m","2","-A","1","\\Afoo","h.log"],"version":"16.0.0","version_output":"ripgrep 16.0.0 (rev 669cb4c755)","sha256":"a140ac0ec5346e6aa59e13bdb09f001237632bafcede54c13b885e08efcecf64","stdout":"1:a\n2:b\n3-foo\n","stderr":"","exit":0}},"uv":{"meta":{"label":"uv \u00b7 \u5e2e\u52a9\u4e0d\u518d\u663e\u793a\u65e0\u6548\u9009\u9879","versions":["0.13.16","0.13.17"],"repo":"astral-sh/uv","source":"https://github.com/astral-sh/uv/pull/23951","argv":["uv","--no-config","pip","install","--help"],"title":"\u5e2e\u52a9\u91cc\u5c11\u4e86\u54ea\u4e2a\u9009\u9879\uff1f","evidence":"official-binary-reproduction","platform":"Windows x86_64","release":"https://github.com/astral-sh/uv/releases/tag/0.13.17"},"before":{"argv":["uv","--no-config","pip","install","--help"],"version":"0.13.16","version_output":"uv 0.13.16 (8787597ab 2026-12-15 x86_64-pc-windows-msvc)","sha256":"f54ba9ab20247e7cf5953e4922e6aaffc608b638427597a1086f56f75dfae072","stdout":"Install packages into an environment\n\nUsage: uv.exe pip install [OPTIONS] \u003cPACKAGE|--requirements \u003cREQUIREMENTS>|--editable \u003cEDITABLE>|--group \u003cGROUP>>\n\nArguments:\n  [PACKAGE]...  Install all listed packages\n\nOptions:\n  -r, --requirements \u003cREQUIREMENTS>\n          Install the packages listed in the given files\n  -e, --editable \u003cEDITABLE>\n          Install the editable package based on the provided local file path\n      --no-editable\n          Install any editable dependencies as non-editable [env: UV_NO_EDITABLE=]\n      --no-editable-package \u003cNO_EDITABLE_PACKAGE>\n          Install the specified editable packages as non-editable\n  -c, --constraints \u003cCONSTRAINTS>\n          Constrain versions using the given requirements files [env: `UV_CONSTRAINT`=]\n      --overrides \u003cOVERRIDES>\n          Override versions using the given requirements files [env: `UV_OVERRIDE`=]\n      --excludes \u003cEXCLUDES>\n          Exclude packages from resolution using the given requirements files [env: `UV_EXCLUDE`=]\n  -b, --build-constraints \u003cBUILD_CONSTRAINTS>\n          Constrain build dependencies using the given requirements files when building source\n          distributions [env: `UV_BUILD_CONSTRAINT`=]\n      --extra \u003cEXTRA>\n          Include optional dependencies from the specified extra name; may be provided more than\n          once\n      --all-extras\n          Include all optional dependencies\n      --cert \u003cFILE>\n          Path to a PEM-encoded CA certificate bundle\n      --group \u003cGROUP>\n          Install the specified dependency group from a `pylock.toml` or `pyproject.toml`\n      --no-deps\n          Ignore package dependencies, instead only installing those packages explicitly listed on\n          the command line or in the requirements files\n      --require-hashes\n          Require a matching hash for each requirement [env: UV_REQUIRE_HASHES=]\n      --no-verify-hashes\n          Disable validation of hashes in the requirements file [env: UV_NO_VERIFY_HASHES=]\n      --require-build-hashes\n          Require hashes for all build dependencies\n      --system\n          Install packages into the system Python environment [env: UV_SYSTEM_PYTHON=]\n      --break-system-packages\n          Allow uv to modify an `EXTERNALLY-MANAGED` Python installation [env:\n          UV_BREAK_SYSTEM_PACKAGES=]\n      --no-break-system-packages\n          \n  -t, --target \u003cTARGET>\n          Install packages into the specified directory, rather than into the virtual or system\n          Python environment. The packages will be installed at the top-level of the directory\n      --prefix \u003cPREFIX>\n          Install packages into `lib`, `bin`, and other top-level folders under the specified\n          directory, as if a virtual environment were present at that location\n      --no-build\n          Don't build source distributions\n      --no-binary \u003cNO_BINARY>\n          Don't install pre-built wheels\n      --only-binary \u003cONLY_BINARY>\n          Only use pre-built wheels; don't build source distributions\n      --python-version \u003cPYTHON_VERSION>\n          The minimum Python version that should be supported by the requirements (e.g., `3.7` or\n          `3.7.9`)\n      --python-platform \u003cPYTHON_PLATFORM>\n          The platform for which requirements should be installed [possible values: windows, linux,\n          macos, x86_64-pc-windows-msvc, aarch64-pc-windows-msvc, i686-pc-windows-msvc,\n          x86_64-unknown-linux-gnu, aarch64-apple-darwin, x86_64-apple-darwin,\n          aarch64-unknown-linux-gnu, aarch64-unknown-linux-musl, x86_64-unknown-linux-musl,\n          riscv64-unknown-linux, x86_64-manylinux2014, x86_64-manylinux_2_17, x86_64-manylinux_2_28,\n          x86_64-manylinux_2_31, x86_64-manylinux_2_32, x86_64-manylinux_2_33,\n          x86_64-manylinux_2_34, x86_64-manylinux_2_35, x86_64-manylinux_2_36,\n          x86_64-manylinux_2_37, x86_64-manylinux_2_38, x86_64-manylinux_2_39,\n          x86_64-manylinux_2_40, aarch64-manylinux2014, aarch64-manylinux_2_17,\n          aarch64-manylinux_2_28, aarch64-manylinux_2_31, aarch64-manylinux_2_32,\n          aarch64-manylinux_2_33, aarch64-manylinux_2_34, aarch64-manylinux_2_35,\n          aarch64-manylinux_2_36, aarch64-manylinux_2_37, aarch64-manylinux_2_38,\n          aarch64-manylinux_2_39, aarch64-manylinux_2_40, aarch64-linux-android,\n          x86_64-linux-android, wasm32-pyodide2024, wasm32-pyodide2025, wasm32-pyemscripten_2026_0,\n          arm64-apple-ios, arm64-apple-ios-simulator, x86_64-apple-ios-simulator]\n      --exact\n          Perform an exact sync, removing extraneous packages\n      --strict\n          Validate the Python environment after completing the installation, to detect packages with\n          missing dependencies or other issues\n      --dry-run\n          Perform a dry run, i.e., don't actually install anything but resolve the dependencies and\n          print the resulting plan\n      --check\n          Check whether the environment satisfies the requirements without modifying it\n      --output-format \u003cOUTPUT_FORMAT>\n          Select the output format [default: text] [possible values: text, json]\n      --torch-backend \u003cTORCH_BACKEND>\n          The backend to use when fetching packages in the PyTorch ecosystem (e.g., `cpu`, `cu126`,\n          or `auto`) [env: UV_TORCH_BACKEND=] [possible values: auto, cpu, cu132, cu130, cu129,\n          cu128, cu126, cu125, cu124, cu123, cu122, cu121, cu120, cu118, cu117, cu116, cu115, cu114,\n          cu113, cu112, cu111, cu110, cu102, cu101, cu100, cu92, cu91, cu90, cu80, rocm7.2, rocm7.1,\n          rocm7.0, rocm6.4, rocm6.3, rocm6.2.4, rocm6.2, rocm6.1, rocm6.0, rocm5.7, rocm5.6,\n          rocm5.5, rocm5.4.2, rocm5.4, rocm5.3, rocm5.2, rocm5.1.1, rocm4.2, rocm4.1, rocm4.0.1,\n          xpu]\n      --user\n          \n\nIndex options:\n      --index \u003cINDEX>\n          The indexes to use when resolving dependencies, in addition to the default index [env:\n          UV_INDEX]\n      --default-index \u003cDEFAULT_INDEX>\n          The default package index (by default: \u003chttps://pypi.org/simple>) [env: UV_DEFAULT_INDEX]\n  -i, --index-url \u003cINDEX_URL>\n          (Deprecated: use `--default-index` instead) The URL of the Python package index (by\n          default: \u003chttps://pypi.org/simple>) [env: UV_INDEX_URL]\n      --extra-index-url \u003cEXTRA_INDEX_URL>\n          (Deprecated: use `--index` instead) Extra URLs of package indexes to use, in addition to\n          `--index-url` [env: UV_EXTRA_INDEX_URL]\n  -f, --find-links \u003cFIND_LINKS>\n          Locations to search for candidate distributions, in addition to those found in the\n          registry indexes [env: UV_FIND_LINKS]\n      --no-index\n          Ignore the registry index (e.g., PyPI), instead relying on direct URL dependencies and\n          those provided via `--find-links`\n      --index-strategy \u003cINDEX_STRATEGY>\n          The strategy to use when resolving against multiple index URLs [env: UV_INDEX_STRATEGY=]\n          [possible values: first-index, unsafe-first-match, unsafe-best-match]\n      --keyring-provider \u003cKEYRING_PROVIDER>\n          Attempt to use `keyring` for authentication for index URLs [env: UV_KEYRING_PROVIDER=]\n          [possible values: disabled, subprocess]\n\nResolver options:\n  -U, --upgrade\n          Allow package upgrades, ignoring pinned versions in any existing output file. Implies\n          `--refresh`\n  -P, --upgrade-package \u003cUPGRADE_PACKAGE>\n          Allow upgrades for a specific package, ignoring pinned versions in any existing output\n          file. Implies `--refresh-package`\n      --upgrade-group \u003cUPGRADE_GROUP>\n          Allow upgrades for all packages in a dependency group, ignoring pinned versions in any\n          existing output file\n      --resolution \u003cRESOLUTION>\n          The strategy to use when selecting between the different compatible versions for a given\n          package requirement [env: UV_RESOLUTION=] [possible values: highest, lowest,\n          lowest-direct]\n      --prerelease \u003cPRERELEASE>\n          The strategy to use when considering pre-release versions [env: UV_PRERELEASE=] [possible\n          values: disallow, allow, if-necessary, explicit, if-necessary-or-explicit]\n      --prerelease-package \u003cPRERELEASE_PACKAGE>\n          The strategy to use when considering pre-release versions for a specific package\n      --fork-strategy \u003cFORK_STRATEGY>\n          The strategy to use when selecting multiple versions of a given package across Python\n          versions and platforms [env: UV_FORK_STRATEGY=] [possible values: fewest, requires-python]\n      --exclude-newer \u003cEXCLUDE_NEWER>\n          Limit candidate packages to those that were uploaded prior to the given date [env:\n          UV_EXCLUDE_NEWER=]\n      --exclude-newer-package \u003cEXCLUDE_NEWER_PACKAGE>\n          Limit candidate packages for specific packages to those that were uploaded prior to the\n          given date\n      --no-sources\n          Ignore the `tool.uv.sources` table when resolving dependencies. Used to lock against the\n          standards-compliant, publishable package metadata, as opposed to using any workspace, Git,\n          URL, or local path sources [env: UV_NO_SOURCES=]\n      --no-sources-package \u003cNO_SOURCES_PACKAGE>\n          Don't use sources from the `tool.uv.sources` table for the specified packages [env:\n          `UV_NO_SOURCES_PACKAGE`=]\n\nInstaller options:\n      --reinstall\n          Reinstall all packages, regardless of whether they're already installed. Implies\n          `--refresh`\n      --reinstall-package \u003cREINSTALL_PACKAGE>\n          Reinstall a specific package, regardless of whether it's already installed. Implies\n          `--refresh-package`\n      --link-mode \u003cLINK_MODE>\n          The method to use when installing packages from the global cache [env: UV_LINK_MODE=]\n          [possible values: clone, copy, hardlink, symlink]\n      --compile-bytecode\n          Compile Python files to bytecode after installation [env: UV_COMPILE_BYTECODE=]\n\nBuild options:\n  -C, --config-setting \u003cCONFIG_SETTING>\n          Settings to pass to the PEP 517 build backend, specified as `KEY=VALUE` pairs\n      --config-settings-package \u003cCONFIG_SETTINGS_PACKAGE>\n          Settings to pass to the PEP 517 build backend for a specific package, specified as\n          `PACKAGE:KEY=VALUE` pairs\n      --no-build-isolation\n          Disable isolation when building source distributions [env: UV_NO_BUILD_ISOLATION=]\n      --no-build-isolation-package \u003cNO_BUILD_ISOLATION_PACKAGE>\n          Disable isolation when building source distributions for a specific package\n\nCache options:\n  -n, --no-cache\n          Avoid reading from or writing to the cache, instead using a temporary directory for the\n          duration of the operation [env: UV_NO_CACHE=]\n      --cache-dir \u003cCACHE_DIR>\n          Path to the cache directory [env: UV_CACHE_DIR=]\n      --refresh\n          Refresh all cached data\n      --refresh-package \u003cREFRESH_PACKAGE>\n          Refresh cached data for a specific package\n\nPython options:\n  -p, --python \u003cPYTHON>      The Python interpreter into which packages should be installed. [env:\n                             UV_PYTHON=]\n      --managed-python       Require use of uv-managed Python versions [env: UV_MANAGED_PYTHON=]\n      --no-managed-python    Disable use of uv-managed Python versions [env: UV_NO_MANAGED_PYTHON=]\n      --no-python-downloads  Disable automatic downloads of Python. [env:\n                             \"UV_PYTHON_DOWNLOADS=never\"]\n\nGlobal options:\n  -q, --quiet...\n          Use quiet output\n  -v, --verbose...\n          Use verbose output\n      --color \u003cCOLOR_CHOICE>\n          Control the use of color in output [possible values: auto, always, never]\n      --system-certs\n          Whether to load TLS certificates from the platform's native certificate store [env:\n          UV_SYSTEM_CERTS=]\n      --offline\n          Disable network access [env: UV_OFFLINE=]\n      --allow-insecure-host \u003cALLOW_INSECURE_HOST>\n          Allow insecure connections to a host [env: UV_INSECURE_HOST=]\n      --no-progress\n          Hide all progress outputs [env: UV_NO_PROGRESS=]\n      --directory \u003cDIRECTORY>\n          Change to the given directory prior to running the command [env: UV_WORKING_DIR=]\n      --project \u003cPROJECT>\n          Discover a project in the given directory [env: UV_PROJECT=]\n      --config-file \u003cCONFIG_FILE>\n          The path to a `uv.toml` file to use for configuration [env: UV_CONFIG_FILE=]\n      --no-config\n          Avoid discovering configuration files (`pyproject.toml`, `uv.toml`) [env: UV_NO_CONFIG=]\n  -h, --help\n          Display the concise help for this command\n\nUse `uv help pip install` for more details.\n","stderr":"","exit":0},"after":{"argv":["uv","--no-config","pip","install","--help"],"version":"0.13.17","version_output":"uv 0.13.17 (d5cdcc6f2 2026-12-16 x86_64-pc-windows-msvc)","sha256":"88e1da56b980e1b03661779904ef6f4f8a4626f8efe02545322ca272cff74014","stdout":"Install packages into an environment\n\nUsage: uv.exe pip install [OPTIONS] \u003cPACKAGE|--requirements \u003cREQUIREMENTS>|--editable \u003cEDITABLE>|--group \u003cGROUP>>\n\nArguments:\n  [PACKAGE]...  Install all listed packages\n\nOptions:\n  -r, --requirements \u003cREQUIREMENTS>\n          Install the packages listed in the given files\n  -e, --editable \u003cEDITABLE>\n          Install the editable package based on the provided local file path\n      --no-editable\n          Install any editable dependencies as non-editable [env: UV_NO_EDITABLE=]\n      --no-editable-package \u003cNO_EDITABLE_PACKAGE>\n          Install the specified editable packages as non-editable\n  -c, --constraints \u003cCONSTRAINTS>\n          Constrain versions using the given requirements files [env: `UV_CONSTRAINT`=]\n      --overrides \u003cOVERRIDES>\n          Override versions using the given requirements files [env: `UV_OVERRIDE`=]\n      --excludes \u003cEXCLUDES>\n          Exclude packages from resolution using the given requirements files [env: `UV_EXCLUDE`=]\n  -b, --build-constraints \u003cBUILD_CONSTRAINTS>\n          Constrain build dependencies using the given requirements files when building source\n          distributions [env: `UV_BUILD_CONSTRAINT`=]\n      --extra \u003cEXTRA>\n          Include optional dependencies from the specified extra name; may be provided more than\n          once\n      --all-extras\n          Include all optional dependencies\n      --cert \u003cFILE>\n          Path to a PEM-encoded CA certificate bundle\n      --group \u003cGROUP>\n          Install the specified dependency group from a `pylock.toml` or `pyproject.toml`\n      --no-deps\n          Ignore package dependencies, instead only installing those packages explicitly listed on\n          the command line or in the requirements files\n      --require-hashes\n          Require a matching hash for each requirement [env: UV_REQUIRE_HASHES=]\n      --no-verify-hashes\n          Disable validation of hashes in the requirements file [env: UV_NO_VERIFY_HASHES=]\n      --require-build-hashes\n          Require hashes for all build dependencies\n      --system\n          Install packages into the system Python environment [env: UV_SYSTEM_PYTHON=]\n      --break-system-packages\n          Allow uv to modify an `EXTERNALLY-MANAGED` Python installation [env:\n          UV_BREAK_SYSTEM_PACKAGES=]\n      --no-break-system-packages\n          \n  -t, --target \u003cTARGET>\n          Install packages into the specified directory, rather than into the virtual or system\n          Python environment. The packages will be installed at the top-level of the directory\n      --prefix \u003cPREFIX>\n          Install packages into `lib`, `bin`, and other top-level folders under the specified\n          directory, as if a virtual environment were present at that location\n      --no-build\n          Don't build source distributions\n      --no-binary \u003cNO_BINARY>\n          Don't install pre-built wheels\n      --only-binary \u003cONLY_BINARY>\n          Only use pre-built wheels; don't build source distributions\n      --python-version \u003cPYTHON_VERSION>\n          The minimum Python version that should be supported by the requirements (e.g., `3.7` or\n          `3.7.9`)\n      --python-platform \u003cPYTHON_PLATFORM>\n          The platform for which requirements should be installed [possible values: windows, linux,\n          macos, x86_64-pc-windows-msvc, aarch64-pc-windows-msvc, i686-pc-windows-msvc,\n          x86_64-unknown-linux-gnu, aarch64-apple-darwin, x86_64-apple-darwin,\n          aarch64-unknown-linux-gnu, aarch64-unknown-linux-musl, x86_64-unknown-linux-musl,\n          riscv64-unknown-linux, x86_64-manylinux2014, x86_64-manylinux_2_17, x86_64-manylinux_2_28,\n          x86_64-manylinux_2_31, x86_64-manylinux_2_32, x86_64-manylinux_2_33,\n          x86_64-manylinux_2_34, x86_64-manylinux_2_35, x86_64-manylinux_2_36,\n          x86_64-manylinux_2_37, x86_64-manylinux_2_38, x86_64-manylinux_2_39,\n          x86_64-manylinux_2_40, aarch64-manylinux2014, aarch64-manylinux_2_17,\n          aarch64-manylinux_2_28, aarch64-manylinux_2_31, aarch64-manylinux_2_32,\n          aarch64-manylinux_2_33, aarch64-manylinux_2_34, aarch64-manylinux_2_35,\n          aarch64-manylinux_2_36, aarch64-manylinux_2_37, aarch64-manylinux_2_38,\n          aarch64-manylinux_2_39, aarch64-manylinux_2_40, aarch64-linux-android,\n          x86_64-linux-android, wasm32-pyodide2024, wasm32-pyodide2025, wasm32-pyemscripten_2026_0,\n          arm64-apple-ios, arm64-apple-ios-simulator, x86_64-apple-ios-simulator]\n      --exact\n          Perform an exact sync, removing extraneous packages\n      --strict\n          Validate the Python environment after completing the installation, to detect packages with\n          missing dependencies or other issues\n      --dry-run\n          Perform a dry run, i.e., don't actually install anything but resolve the dependencies and\n          print the resulting plan\n      --check\n          Check whether the environment satisfies the requirements without modifying it\n      --output-format \u003cOUTPUT_FORMAT>\n          Select the output format [default: text] [possible values: text, json]\n      --torch-backend \u003cTORCH_BACKEND>\n          The backend to use when fetching packages in the PyTorch ecosystem (e.g., `cpu`, `cu126`,\n          or `auto`) [env: UV_TORCH_BACKEND=] [possible values: auto, cpu, cu132, cu130, cu129,\n          cu128, cu126, cu125, cu124, cu123, cu122, cu121, cu120, cu118, cu117, cu116, cu115, cu114,\n          cu113, cu112, cu111, cu110, cu102, cu101, cu100, cu92, cu91, cu90, cu80, rocm7.2, rocm7.1,\n          rocm7.0, rocm6.4, rocm6.3, rocm6.2.4, rocm6.2, rocm6.1, rocm6.0, rocm5.7, rocm5.6,\n          rocm5.5, rocm5.4.2, rocm5.4, rocm5.3, rocm5.2, rocm5.1.1, rocm4.2, rocm4.1, rocm4.0.1,\n          xpu]\n      --user\n          \n\nIndex options:\n      --index \u003cINDEX>\n          The indexes to use when resolving dependencies, in addition to the default index [env:\n          UV_INDEX]\n      --default-index \u003cDEFAULT_INDEX>\n          The default package index (by default: \u003chttps://pypi.org/simple>) [env: UV_DEFAULT_INDEX]\n  -i, --index-url \u003cINDEX_URL>\n          (Deprecated: use `--default-index` instead) The URL of the Python package index (by\n          default: \u003chttps://pypi.org/simple>) [env: UV_INDEX_URL]\n      --extra-index-url \u003cEXTRA_INDEX_URL>\n          (Deprecated: use `--index` instead) Extra URLs of package indexes to use, in addition to\n          `--index-url` [env: UV_EXTRA_INDEX_URL]\n  -f, --find-links \u003cFIND_LINKS>\n          Locations to search for candidate distributions, in addition to those found in the\n          registry indexes [env: UV_FIND_LINKS]\n      --no-index\n          Ignore the registry index (e.g., PyPI), instead relying on direct URL dependencies and\n          those provided via `--find-links`\n      --index-strategy \u003cINDEX_STRATEGY>\n          The strategy to use when resolving against multiple index URLs [env: UV_INDEX_STRATEGY=]\n          [possible values: first-index, unsafe-first-match, unsafe-best-match]\n      --keyring-provider \u003cKEYRING_PROVIDER>\n          Attempt to use `keyring` for authentication for index URLs [env: UV_KEYRING_PROVIDER=]\n          [possible values: disabled, subprocess]\n\nResolver options:\n  -U, --upgrade\n          Allow package upgrades, ignoring pinned versions in any existing output file. Implies\n          `--refresh`\n  -P, --upgrade-package \u003cUPGRADE_PACKAGE>\n          Allow upgrades for a specific package, ignoring pinned versions in any existing output\n          file. Implies `--refresh-package`\n      --resolution \u003cRESOLUTION>\n          The strategy to use when selecting between the different compatible versions for a given\n          package requirement [env: UV_RESOLUTION=] [possible values: highest, lowest,\n          lowest-direct]\n      --prerelease \u003cPRERELEASE>\n          The strategy to use when considering pre-release versions [env: UV_PRERELEASE=] [possible\n          values: disallow, allow, if-necessary, explicit, if-necessary-or-explicit]\n      --prerelease-package \u003cPRERELEASE_PACKAGE>\n          The strategy to use when considering pre-release versions for a specific package\n      --fork-strategy \u003cFORK_STRATEGY>\n          The strategy to use when selecting multiple versions of a given package across Python\n          versions and platforms [env: UV_FORK_STRATEGY=] [possible values: fewest, requires-python]\n      --exclude-newer \u003cEXCLUDE_NEWER>\n          Limit candidate packages to those that were uploaded prior to the given date [env:\n          UV_EXCLUDE_NEWER=]\n      --exclude-newer-package \u003cEXCLUDE_NEWER_PACKAGE>\n          Limit candidate packages for specific packages to those that were uploaded prior to the\n          given date\n      --no-sources\n          Ignore the `tool.uv.sources` table when resolving dependencies. Used to lock against the\n          standards-compliant, publishable package metadata, as opposed to using any workspace, Git,\n          URL, or local path sources [env: UV_NO_SOURCES=]\n      --no-sources-package \u003cNO_SOURCES_PACKAGE>\n          Don't use sources from the `tool.uv.sources` table for the specified packages [env:\n          `UV_NO_SOURCES_PACKAGE`=]\n\nInstaller options:\n      --reinstall\n          Reinstall all packages, regardless of whether they're already installed. Implies\n          `--refresh`\n      --reinstall-package \u003cREINSTALL_PACKAGE>\n          Reinstall a specific package, regardless of whether it's already installed. Implies\n          `--refresh-package`\n      --link-mode \u003cLINK_MODE>\n          The method to use when installing packages from the global cache [env: UV_LINK_MODE=]\n          [possible values: clone, copy, hardlink, symlink]\n      --compile-bytecode\n          Compile Python files to bytecode after installation [env: UV_COMPILE_BYTECODE=]\n\nBuild options:\n  -C, --config-setting \u003cCONFIG_SETTING>\n          Settings to pass to the PEP 517 build backend, specified as `KEY=VALUE` pairs\n      --config-settings-package \u003cCONFIG_SETTINGS_PACKAGE>\n          Settings to pass to the PEP 517 build backend for a specific package, specified as\n          `PACKAGE:KEY=VALUE` pairs\n      --no-build-isolation\n          Disable isolation when building source distributions [env: UV_NO_BUILD_ISOLATION=]\n      --no-build-isolation-package \u003cNO_BUILD_ISOLATION_PACKAGE>\n          Disable isolation when building source distributions for a specific package\n\nCache options:\n  -n, --no-cache\n          Avoid reading from or writing to the cache, instead using a temporary directory for the\n          duration of the operation [env: UV_NO_CACHE=]\n      --cache-dir \u003cCACHE_DIR>\n          Path to the cache directory [env: UV_CACHE_DIR=]\n      --refresh\n          Refresh all cached data\n      --refresh-package \u003cREFRESH_PACKAGE>\n          Refresh cached data for a specific package\n\nPython options:\n  -p, --python \u003cPYTHON>      The Python interpreter into which packages should be installed. [env:\n                             UV_PYTHON=]\n      --managed-python       Require use of uv-managed Python versions [env: UV_MANAGED_PYTHON=]\n      --no-managed-python    Disable use of uv-managed Python versions [env: UV_NO_MANAGED_PYTHON=]\n      --no-python-downloads  Disable automatic downloads of Python. [env:\n                             \"UV_PYTHON_DOWNLOADS=never\"]\n\nGlobal options:\n  -q, --quiet...\n          Use quiet output\n  -v, --verbose...\n          Use verbose output\n      --color \u003cCOLOR_CHOICE>\n          Control the use of color in output [possible values: auto, always, never]\n      --system-certs\n          Load TLS certificates from the system store [env: UV_SYSTEM_CERTS=]\n      --tls-ca-store \u003cSTORE>\n          Choose CA stores for TLS [env: UV_TLS_CA_STORE=] [possible values: system, bundled]\n      --offline\n          Disable network access [env: UV_OFFLINE=]\n      --allow-insecure-host \u003cALLOW_INSECURE_HOST>\n          Allow insecure connections to a host [env: UV_INSECURE_HOST=]\n      --no-progress\n          Hide all progress outputs [env: UV_NO_PROGRESS=]\n      --directory \u003cDIRECTORY>\n          Change to the given directory prior to running the command [env: UV_WORKING_DIR=]\n      --project \u003cPROJECT>\n          Discover a project in the given directory [env: UV_PROJECT=]\n      --config-file \u003cCONFIG_FILE>\n          The path to a `uv.toml` file to use for configuration [env: UV_CONFIG_FILE=]\n      --no-config\n          Avoid discovering configuration files (`pyproject.toml`, `uv.toml`) [env: UV_NO_CONFIG=]\n  -h, --help\n          Display the concise help for this command\n\nUse `uv help pip install` for more details.\n","stderr":"","exit":0}}}</script>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const english = params.get('lang')==='en';
+const tr = (zh,en) => english ? en : zh;
+const englishTitles = {
+  bat:['bat · Help exit status','The same help command goes from exit 2 to exit 0'],
+  ripgrep:['ripgrep · Matches and context','The old version prints all six lines'],
+  uv:['uv · Hidden help option','Which option disappeared from the help?'],
+};
+if (english) {
+  document.documentElement.lang='en';
+  const labels = [
+    ['header small','Offline prototype'], ['h1','What changed between two CLI runs?'],
+    ['h1 + p','Pick a change, play the comparison, then inspect the original lines.'],
+    ['label[for=example]','Example'], ['a[href="#inputs"]','Compare my own output'],
+    ['label[for=changes]','Change'], ['#release-link','Release notes'], ['#change-link','Upstream change'],
+    ['#evidence','Inspect source lines'], ['#sources summary','Original output'],
+    ['#save','Download selected change as JSON'], ['#save + small','Review the excerpts before sharing.'],
+    ['#inputs h2','Compare your own output'], ['#inputs h2 + p','Inputs stay in your browser. Command and exit status are optional.'],
+    ['#inputs button','Compare outputs'],
+  ];
+  for (const [selector,label] of labels) document.querySelector(selector).textContent=label;
+  document.querySelector('#ignore-ansi').nextSibling.textContent=' Ignore ANSI colors';
+  $('seek').setAttribute('aria-label','Playback position');
+  ['Zero replaced','Error location','Exit status only'].forEach((label,i)=>{$('example').options[i].text=label;});
+}
+const fixtures = JSON.parse($('fixtures').textContent);
+for (const [key, fixture] of Object.entries(fixtures)) {
+  if (fixture.meta) $('example').add(new Option(tr(fixture.meta.label,englishTitles[key][0]),key));
+}
+const sides = ['before', 'after'];
+const names = {before:tr('旧版','Before'), after:tr('新版','After')};
+const chapters = tr(['差异概览','旧版','新版','结论'],['Overview','Before','After','Conclusion']);
+const durations = [0,4000,8000,12000];
+let pair, changes, selected, position = 0, frame = null, painted = -1;
+const node = (tag, value, className) => {
+  const el = document.createElement(tag);
+  if (value !== undefined) el.textContent = value;
+  if (className) el.className = className;
+  return el;
+};
+function option(value, label) { return new Option(label, value); }
+for (const side of sides) {
+  const group = node('fieldset');
+  group.append(node('legend', names[side]));
+  for (const [field, label, type] of [
+    ['command',tr('命令','Command'),'text'], ['stdout',tr('标准输出 stdout','Standard output (stdout)'),'textarea'],
+    ['stderr',tr('标准错误 stderr','Standard error (stderr)'),'textarea'], ['exit',tr('退出码','Exit status'),'number']
+  ]) {
+    const id = side + '-' + field;
+    const caption = node('label',label);
+    caption.htmlFor = id;
+    const input = node(type === 'textarea' ? 'textarea' : 'input');
+    input.id = id;
+    if (type !== 'textarea') input.type = type;
+    if (field === 'exit') input.step = '1';
+    group.append(caption,input);
+  }
+  $('editors').append(group);
+}
+chapters.forEach((name, i) => {
+  const b = node('button',name);
+  b.addEventListener('click', () => { stop(); draw(durations[i]); });
+  $('chapters').append(b);
+});
+function readLines(raw, ignoreAnsi, publicExample) {
+  const maxLength = publicExample ? 80000 : 16000;
+  const maxLines = publicExample ? 1200 : 300;
+  if (raw.length > maxLength) throw Error('每个输出框最多接受 '+maxLength+' 个字符。');
+  const normalized = raw.replace(/\r\n/g, '\n');
+  const clean = ignoreAnsi ? normalized.replace(/\x1b\[[0-9;]*m/g,'') : normalized;
+  if (/[\x00-\x08\x0b-\x1f\x7f]/.test(clean))
+    throw Error('检测到终端控制字符，请粘贴纯文本或启用 ANSI 颜色过滤。');
+  const lines = clean ? clean.split('\n') : [];
+  if (lines.length > maxLines) throw Error('每个输出框最多接受 '+maxLines+' 行。');
+  return lines;
+}
+function groupDiff(before, after, channel) {
+  const rows = Array.from({length:before.length+1}, () => new Uint16Array(after.length+1));
+  for (let i=before.length-1;i>=0;i--) for (let j=after.length-1;j>=0;j--)
+    rows[i][j] = before[i] === after[j] ? 1 + rows[i+1][j+1] : Math.max(rows[i+1][j], rows[i][j+1]);
+  const result = [];
+  let i=0, j=0, group;
+  while (i<before.length || j<after.length) {
+    if (i<before.length && j<after.length && before[i]===after[j]) { i++; j++; group=undefined; continue; }
+    if (!group) { group={channel,before:[],after:[]}; result.push(group); }
+    if (j===after.length || (i<before.length && rows[i+1][j]>=rows[i][j+1])) {
+      group.before.push({line:i+1,text:before[i++]});
+    } else { group.after.push({line:j+1,text:after[j++]}); }
+  }
+  return result;
+}
+function compare(data) {
+  const result = [];
+  if (Number.isSafeInteger(data.before.exit) && Number.isSafeInteger(data.after.exit) &&
+      data.before.exit !== data.after.exit) {
+    const exit = (side) => [{line:1,text:String(data[side].exit)}];
+    result.push({channel:'exit',before:exit('before'),after:exit('after')});
+  }
+  for (const channel of ['stderr','stdout']) {
+    result.push(...groupDiff(...sides.map(s=>data[s][channel]),channel));
+  }
+  return result;
+}
+const channelName = {exit:tr('退出码','Exit status'),stdout:tr('标准输出','Standard output'),stderr:tr('标准错误','Standard error')};
+function mount(data) {
+  stop(); pair = data; changes = compare(data); painted = -1;
+  const selector = $('changes');
+  selector.replaceChildren(...changes.map((c,i)=>option(i,channelName[c.channel]+tr(' · 变化 ',' · Change ')+(i+1))));
+  $('result').hidden = changes.length===0;
+  const sameCommand = data.before.command && data.before.command===data.after.command;
+  $('status').textContent = (changes.length ? '发现 '+changes.length+' 处已知差异。' : '在可比较的字段中未发现差异。')
+    + (sameCommand ? '' : ' 命令不同或缺失，只对照提供的记录。')
+    + (sides.some(s=>data[s].exit===null) ? ' 退出码资料不全。' : '');
+  if (english) $('status').textContent = changes.length+' changes found.'
+    + (sameCommand ? '' : ' Command text differs or is missing.')
+    + (sides.some(s=>data[s].exit===null) ? ' An exit status is missing.' : '');
+  $('sources').open = false;
+  if (!changes.length) { selected = undefined; return; }
+  const focus = data.key==='uv' ? changes.findIndex(c => c.before.some(r => r.text.includes('--upgrade-group')))
+    : data.key==='ripgrep' ? changes.findIndex(c => c.channel==='stdout') : 0;
+  pair.focus = Math.max(0,focus);
+  selector.value = String(pair.focus);
+  selected = changes[Number(selector.value)]; draw(0); renderSources();
+}
+function statement() {
+  if (english) {
+    if (selected.channel==='exit') return 'Exit status: '+pair.before.exit+' → '+pair.after.exit+'.';
+    return channelName[selected.channel]+' differs here: '+selected.before.length+' before, '+selected.after.length+' after.';
+  }
+  if (selected.channel==='exit') return '退出码从 '+pair.before.exit+' 变为 '+pair.after.exit+'。';
+  const old = selected.before.length, next = selected.after.length;
+  if (!old) return channelName[selected.channel]+'新增 '+next+' 行。';
+  if (!next) return channelName[selected.channel]+'移除 '+old+' 行。';
+  return channelName[selected.channel]+'有一段变化，涉及旧版 '+old+' 行与新版 '+next+' 行。';
+}
+function shownText(lines) {
+  return lines.map(r=>r.text==='' ? tr('⟨空行⟩','⟨blank line⟩') : r.text).join('\n');
+}
+function draw(ms) {
+  position = Math.min(16000,ms);
+  $('seek').value = Math.round(position/100)*100;
+  $('time').textContent = (position/1000).toFixed(1)+tr(' / 16 秒',' / 16 s');
+  const step = Math.min(3,Math.floor(position/4000));
+  if (step===painted) return;
+  painted=step;
+  $('stage').dataset.step=step;
+  $('origin').textContent=pair.origin+' / '+channelName[selected.channel];
+  $('provenance').hidden = !pair.meta;
+  if (pair.meta) {
+    $('release-link').href=pair.meta.release;
+    $('change-link').href=pair.meta.source;
+  }
+  const b = pair.before.command, a = pair.after.command;
+  $('command').textContent = b && b===a ? '$ '+b : '';
+  const exampleTitle = pair.meta && $('changes').selectedIndex===pair.focus
+    ? tr(pair.meta.title,englishTitles[pair.key][1]) : undefined;
+  $('title').textContent=(step===0 && pair.title) ? pair.title : step===0 && pair.key==='zero' && selected.channel==='stdout'
+    ? tr('传入 0，旧版却输出 10','Input 0 produced 10 before the fix')
+    : [exampleTitle || tr(channelName[selected.channel]+'发生了什么变化？','What changed?'),
+       tr('先看旧版记录','The earlier version'),tr('再看新版记录','The newer version'),statement()][step];
+  $('cards').replaceChildren(...sides.map(side=>{
+    const card=node('div',undefined,'side');
+    const data=pair[side];
+    const version = pair.meta ? ' '+fixtures[pair.key][side].version : '';
+    card.append(node('strong',names[side]+version+' / EXIT '+(data.exit ?? tr('未知','unknown'))));
+    if ((!b || b!==a) && data.command) card.append(node('p',data.command));
+    card.append(node('pre',shownText(selected[side]) || tr('⟨无对应行⟩','⟨no corresponding lines⟩')));
+    return card;
+  }));
+  const exitKnown = sides.every(s=>Number.isSafeInteger(pair[s].exit));
+  $('caption').textContent=step===3 && selected.channel!=='exit' && exitKnown && pair.before.exit===pair.after.exit
+    ? tr('两侧的退出码都是 '+pair.before.exit+'。','Both versions exited with status '+pair.before.exit+'.')
+    : step===3 ? '' : statement();
+  Array.from($('chapters').children).forEach((button,i)=>button.setAttribute('aria-pressed',String(step===i)));
+}
+function renderSources() {
+  $('source-grid').replaceChildren(...sides.map(side=>{
+    const box=node('div',undefined,'side');
+    const lines=selected.channel==='exit' ? [String(pair[side].exit)] : pair[side][selected.channel];
+    box.append(node('strong',names[side]+' · '+channelName[selected.channel]));
+    const list=node('ol',undefined,'sourcebox');
+    const matching=new Set(selected[side].map(row=>row.line));
+    lines.forEach((text,i)=>{
+      const row=node('li',undefined,matching.has(i+1)?'active':'');
+      row.append(node('span',i+1+'  ','line'),document.createTextNode(text || tr('⟨空行⟩','⟨blank line⟩')));
+      list.append(row);
+    });
+    box.append(lines.length?list:node('p',tr('此侧无输出。','No output on this side.')));
+    return box;
+  }));
+}
+function stop() {
+  if(frame!==null) cancelAnimationFrame(frame);
+  frame=null;
+  $('play').textContent=tr('播放','Play');
+}
+$('play').onclick = () => {
+  if (frame!==null) {stop();return;}
+  if (position>=16000) draw(0);
+  const start=performance.now()-position;
+  const tick=(now)=>{
+    draw(now-start);
+    if (position>=16000) stop(); else frame=requestAnimationFrame(tick);
+  };
+  $('play').textContent=tr('暂停','Pause'); frame=requestAnimationFrame(tick);
+};
+$('seek').oninput = (e)=>{stop();draw(Number(e.target.value));};
+$('changes').onchange = (e)=>{stop();selected=changes[Number(e.target.value)];painted=-1;draw(0);renderSources();};
+$('evidence').onclick = ()=>{
+  $('sources').open=true;
+  $('sources').scrollIntoView({block:'nearest'});
+  $('sources').querySelector('summary').focus({preventScroll:true});
+  for (const list of $('source-grid').querySelectorAll('.sourcebox')) {
+    const match = list.querySelector('.active');
+    if (match) list.scrollTop = match.offsetTop - list.firstElementChild.offsetTop;
+  }
+};
+$('save').onclick = ()=>{
+  const value = {schema:'deltareel.selection.v0',origin:pair.origin, change:selected,
+    observation:statement(),exit:{before:pair.before.exit,after:pair.after.exit}};
+  if(pair.meta) value.source = {release:pair.meta.release,change:pair.meta.source,versions:pair.meta.versions};
+  const href=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:'application/json'}));
+  const link=node('a'); link.href=href; link.download='deltareel-selection.json'; link.click();
+  setTimeout(()=>URL.revokeObjectURL(href),1000);
+};
+function loadExample(key) {
+  if ($("work-title")) $("work-title").value = "";
+  for (const side of sides) {
+    const run=fixtures[key][side];
+    $(side+'-command').value=run.argv.map(arg=>arg.includes('\\') ? "'"+arg+"'" : arg).join(' ');
+    for (const field of ['stdout','stderr','exit']) $(side+'-'+field).value=run[field];
+  }
+  submit(fixtures[key].meta ? tr('官方版本本地复现 · Windows','Official releases reproduced on Windows')
+     : tr('原创实跑示例','Local demonstration'),key);
+}
+function submit(origin,key) {
+  try {
+    const meta=key ? fixtures[key].meta : null;
+    const title=$("work-title").value.trim();
+    const data={origin,key,meta,title};
+    for (const side of sides) {
+      const command=$(side+'-command').value.trim();
+      const value=$(side+'-exit').value;
+      const exit=value===''?null:Number(value);
+      if (command.length>500 || (exit!==null && !Number.isSafeInteger(exit))) throw Error('命令最多 500 个字符，退出码须为整数。');
+      data[side]={command,exit};
+      for(const channel of ['stdout','stderr'])
+        data[side][channel]=readLines($(side+'-'+channel).value,$('ignore-ansi').checked,Boolean(meta));
+    }
+    mount(data);
+  } catch(error) {stop();$('result').hidden=true;$('status').textContent=error.message;}
+}
+$('inputs').onsubmit = (event)=>{event.preventDefault();submit(tr('手动提供的记录','Manually provided records'),null);$('status').scrollIntoView({block:'nearest'});};
+$('example').onchange=(event)=>loadExample(event.target.value);
+const requested=params.get('case');
+const first=Object.hasOwn(fixtures,requested) ? requested : 'zero';
+$('example').value=first;
+loadExample(first);
+</script>
+<script>
+const workSchema = 'deltareel.project.v1';
+let textTarget = null;
+let working = false;
+let recording = null;
+let revision = 0;
+const statusWork = message => { $('work-message').textContent = message; };
+const statusExport = message => { $('export-message').textContent = message; };
+const exportButtons = ['project-export','html-export','video-export'];
+function download(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const link = node('a');
+  link.href = url;
+  link.download = filename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 8000);
+}
+function hasComparison() {
+  return !$('result').hidden && Boolean(selected);
+}
+function refreshExports() {
+  for (const id of exportButtons) $(id).disabled = working || !hasComparison();
+  $('video-cancel').hidden = !working;
+}
+function clearComparison(message) {
+  stop();
+  $('result').hidden = true;
+  $('status').textContent = message;
+  statusExport('');
+  refreshExports();
+}
+function readEditor(side) {
+  const value = $(side+'-exit').value;
+  return {
+    command: $(side+'-command').value.trim(),
+    stdout: $(side+'-stdout').value,
+    stderr: $(side+'-stderr').value,
+    exit: value === '' ? null : Number(value)
+  };
+}
+function checkInputRun(run, allowPublicLength) {
+  if (!run || typeof run !== 'object' || Array.isArray(run)) throw Error('JSON 缺少两侧运行记录。');
+  if (run.argv != null && (!Array.isArray(run.argv) || run.argv.some(x => typeof x !== 'string'))) {
+    throw Error('argv 必须是字符串数组。');
+  }
+  const string = (value,label) => {
+    if (value == null) return '';
+    if (typeof value !== 'string') throw Error(label+' 必须是文本。');
+    return value;
+  };
+  const result = {
+    command: string(run.command ?? run.argv?.join(' '),'命令'),
+    stdout: string(run.stdout,'stdout'),
+    stderr: string(run.stderr,'stderr'),
+    exit: run.exit ?? null
+  };
+  if (result.command.length > 500 || (result.exit !== null && !Number.isSafeInteger(result.exit))) {
+    throw Error('命令最多 500 个字符，退出码须为整数或 null。');
+  }
+  for (const channel of ['stdout','stderr']) readLines(result[channel],true,allowPublicLength);
+  return result;
+}
+function fillEditor(side,data) {
+  for (const field of ['command','stdout','stderr','exit']) $(side+'-'+field).value = data[field] ?? '';
+}
+function exportProject() {
+  const state = { schema:workSchema, title:pair.title||'', selected:Number($('changes').value),
+    fixture:pair.meta ? pair.key : null, ignoreAnsi:$('ignore-ansi').checked };
+  for (const side of sides) state[side] = readEditor(side);
+  download(new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),'deltareel-project.json');
+  statusExport('工程已导出，包含两侧输入。可用「打开 JSON」重新载入。');
+}
+function isOriginalFixture(fixture, raw) {
+  if (!fixture?.meta) return false;
+  return sides.every(side => {
+    const run = fixture[side], saved = raw[side];
+    return saved?.command === run.argv.map(arg=>arg.includes('\\') ? "'"+arg+"'" : arg).join(' ')
+      && saved.stdout === run.stdout && saved.stderr === run.stderr && saved.exit === run.exit;
+  });
+}
+function importProject(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw) ||
+      (raw.schema && ![workSchema,'pair.v1'].includes(raw.schema))) {
+    throw Error('请选择 DeltaReel 工程或 pair.v1 运行记录。');
+  }
+  const fixture = raw.schema===workSchema && Object.hasOwn(fixtures,raw.fixture)
+    && isOriginalFixture(fixtures[raw.fixture],raw) ? raw.fixture : null;
+  const checked = Object.fromEntries(sides.map(side => [side,checkInputRun(raw[side],Boolean(fixture))]));
+  if (raw.title != null && (typeof raw.title !== 'string' || raw.title.length > 100)) {
+    throw Error('标题最多 100 个字符。');
+  }
+  const ignore = raw.ignoreAnsi !== false;
+  for (const side of sides) for (const channel of ['stdout','stderr']) {
+    readLines(checked[side][channel],ignore,Boolean(fixture));
+  }
+  for (const side of sides) fillEditor(side,checked[side]);
+  $('work-title').value = raw.title ?? '';
+  $('example').value = fixture ?? '';
+  $('ignore-ansi').checked = ignore;
+  submit(fixture ? '官方版本本地复现 · Windows' : '从文件导入的记录',fixture);
+  if (hasComparison() && Number.isInteger(raw.selected) && changes[raw.selected]) {
+    $('changes').value = String(raw.selected);
+    $('changes').onchange({target:$('changes')});
+  }
+}
+$('open-work').onclick = () => $('work-file').click();
+$('work-file').onchange = async event => {
+  const file = event.target.files[0];
+  event.target.value = '';
+  if (!file) return;
+  const ticket = ++revision;
+  try {
+    if (file.size > 1048576) throw Error('JSON 文件最多 1 MiB。');
+    const text = await file.text();
+    if (ticket!==revision) return;
+    importProject(JSON.parse(text));
+    statusWork('文件已载入。');
+    statusExport('');
+    refreshExports();
+  } catch (error) { if(ticket===revision) statusWork('未导入。'+error.message); }
+};
+for (const side of sides) {
+  $('open-'+side).onclick = () => { textTarget=side; $('text-file').click(); };
+}
+$('text-file').onchange = async event => {
+  const file = event.target.files[0], side = textTarget;
+  event.target.value = '';
+  if (!file || !side) return;
+  const ticket = ++revision;
+  try {
+    if (file.size > 64000) throw Error('文本文件最多 64 KB。');
+    const contents = new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
+    if (ticket!==revision) return;
+    readLines(contents,$('ignore-ansi').checked,false);
+    $(side+'-stdout').value = contents;
+    $('example').value = '';
+    clearComparison('文本已载入标准输出。请在确认两侧记录后点击「对比输出」。');
+    statusWork(names[side]+'文本已载入。');
+  } catch (error) { if(ticket===revision) statusWork('未载入。'+error.message); }
+};
+$('new-work').onclick = () => {
+  revision++;
+  for (const side of sides) fillEditor(side,{});
+  $('work-title').value = '';
+  $('example').value = '';
+  clearComparison('粘贴两侧输出或载入文本文件开始对照。');
+  statusWork('');
+  $('before-stdout').focus();
+};
+$('inputs').addEventListener('input', () => {
+  revision++;
+  $('example').value='';
+  clearComparison('输入已变更，请重新对比。');
+});
+$('inputs').addEventListener('submit', () => {
+  statusWork('');
+  refreshExports();
+});
+$('example').addEventListener('change', () => {
+  revision++;
+  statusWork('');
+  statusExport('');
+  refreshExports();
+});
+$('project-export').onclick = exportProject;
+
+const escapeText = value => String(value).replace(/[&<>"']/g,
+  character => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[character]));
+function snapshot() {
+  const data = {
+    title:pair.title || (pair.meta ? pair.meta.title : ''),
+    channel:channelName[selected.channel], channelKey:selected.channel, observation:statement(),
+    source:pair.meta?.release || null
+  };
+  for (const side of sides) {
+    data[side] = {name:names[side], command:pair[side].command,
+      version:pair.meta ? fixtures[pair.key][side].version : '',
+      exit:pair[side].exit, rows:selected[side].map(row=>({...row}))};
+  }
+  if (!data.title) {
+    data.title = selected.channel === 'exit'
+      ? '两次运行的退出码对照' : channelName[selected.channel]+'有什么变化？';
+  }
+  return data;
+}
+function sideLabel(side) {
+  return [side.name,side.version,'EXIT '+(side.exit ?? '未知')].filter(Boolean).join(' / ');
+}
+function createSharePage(view) {
+  const cells = sides.map(key=>{
+    const side=view[key];
+    const excerpt=view.channelKey==='exit' ? '退出码 '+side.exit
+      : side.rows.map(row=>String(row.line).padStart(3,' ')+'  '+row.text).join('\n');
+    return '<section><h2>'+escapeText(sideLabel(side))+'</h2><p><code>'+escapeText(side.command)
+      +'</code></p><pre>'+escapeText(excerpt||'⟨无对应行⟩')+'</pre></section>';
+  }).join('');
+  const src = view.source ? '<a href="'+escapeText(view.source)+'">查看公开发布记录</a>' : '';
+  const title=escapeText(view.title);
+  return '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+    +'<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; script-src \'unsafe-inline\'">'
+    +'<title>'+title+'</title><style>'
+    +'body{background:#f7f6ef;color:#171914;max-width:900px;margin:auto;padding:24px;font:16px/1.6 system-ui}h1{line-height:1.2;overflow-wrap:anywhere}h2{font-size:17px}'
+    +'a{color:inherit}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}section{background:white;border:1px solid #999;padding:12px}pre{white-space:pre-wrap;overflow-wrap:anywhere}code{overflow-wrap:anywhere}'
+    +'[data-scene="1"] section:first-child,[data-scene="2"] section:last-child{background:#e9efdc}button{padding:8px 12px;margin:8px 0}input{width:100%}@media(max-width:560px){.grid{grid-template-columns:1fr}}</style>'
+    +'<main><small>DeltaReel · '+escapeText(view.channel)+' · 所选原文</small><h1>'+title+'</h1><p>'+escapeText(view.observation)+'</p>'
+    +'<div class="grid" id="comparison">'+cells+'</div><button id="play">播放</button><p id="label">概览</p>'
+    +'<input id="seek" type="range" min="0" max="160" value="0" aria-label="播放进度">'+src+'</main>'
+    +'<scr'+'ipt>const play=document.getElementById("play"),seek=document.getElementById("seek");'
+    +'let frame,start; function show(){const s=Math.min(3,Math.floor(Number(seek.value)/40));document.getElementById("comparison").dataset.scene=s;document.getElementById("label").textContent=["概览","旧版","新版","结论"][s];}'
+    +'function stop(){cancelAnimationFrame(frame);frame=null;play.textContent="播放";}seek.oninput=()=>{stop();show();};'
+    +'play.onclick=()=>{if(frame){stop();return;}if(Number(seek.value)===160)seek.value=0;start=performance.now()-Number(seek.value)*100;play.textContent="暂停";'
+    +'const tick=now=>{seek.value=Math.min(160,Math.floor((now-start)/100));show();if(Number(seek.value)===160)stop();else frame=requestAnimationFrame(tick);};frame=requestAnimationFrame(tick);};show();'
+    +'</scr'+'ipt></html>';
+}
+$('html-export').onclick = () => {
+  download(new Blob([createSharePage(snapshot())],{type:'text/html;charset=utf-8'}),'deltareel-share.html');
+  statusExport('分享页已导出，可双击离线打开。');
+};
+
+function fitLines(ctx,text,width) {
+  const result=[];
+  for (const line of text.split('\n')) {
+    let current='';
+    for (const character of line) {
+      if (current && ctx.measureText(current+character).width>width) {
+        result.push(current); current='';
+      }
+      current+=character;
+    }
+    result.push(current);
+  }
+  return result;
+}
+function videoLayout(view,canvas) {
+  const ctx = canvas.getContext('2d',{alpha:false});
+  const width=522;
+  ctx.font='30px system-ui';
+  const title=fitLines(ctx,view.title,1140);
+  ctx.font='21px Consolas, monospace';
+  const boxes=sides.map(key=>{
+    const side=view[key];
+    const command=fitLines(ctx,side.command ? '$ '+side.command : '',width);
+    const lines=fitLines(ctx,side.rows.length ? side.rows.map(row=>row.line+'  '+row.text).join('\n')
+      : '⟨无对应行⟩',width);
+    if (command.length>3 || lines.length>8) throw Error('所选命令或原文较长。请选择较短的差异，或导出可滚动的分享页。');
+    return {label:sideLabel(side),command,lines,exit:side.exit};
+  });
+  const conclusion=fitLines(ctx,view.observation,1140);
+  return (elapsed)=>{
+    const scene=Math.min(3,Math.floor(elapsed/4000));
+    const phase=Math.min(1,(elapsed-scene*4000)/300);
+    const lift=Math.round(10*(1-phase)**2);
+    const isExit=view.channelKey==='exit';
+    ctx.fillStyle='#f7f6ef';ctx.fillRect(0,0,1280,720);
+    ctx.textBaseline='top';
+    const linesAt=(lines,x,y,leading)=>lines.forEach((line,i)=>ctx.fillText(line,x,y+i*leading));
+    ctx.fillStyle='#171914';ctx.font='bold 23px system-ui';
+    ctx.fillText('DeltaReel   /   '+view.channel,58,35);
+    ctx.fillRect(58,76,1164,2);
+    ctx.font='bold 30px system-ui';
+    const titleForScene = [title,['旧版运行记录'],['新版运行记录'],conclusion][scene];
+    linesAt(titleForScene,58,103+lift,33);
+    boxes.forEach((box,i)=>{
+      const x=58+i*590;
+      ctx.fillStyle=(scene===i+1) ? '#e2ebd3':'#fff';
+      ctx.fillRect(x,215,574,400);
+      ctx.strokeStyle='#b0b0a4';ctx.strokeRect(x,215,574,400);
+      ctx.fillStyle='#171914';ctx.font='bold 21px system-ui';
+      ctx.fillText(box.label,x+22,235);
+      ctx.font='21px Consolas, monospace';
+      linesAt(box.command,x+22,275,25);
+      if (isExit) {
+        ctx.font='bold 120px Consolas, monospace';
+        ctx.fillText(String(box.exit),x+25,345);
+        ctx.font='21px system-ui';
+        ctx.fillText('退出码',x+28,506);
+      } else {
+        linesAt(box.lines,x+22,360,27);
+      }
+    });
+    ctx.font='22px system-ui';
+    ctx.fillText(scene===3 ? '已对照所选运行记录' : view.observation,58,650);
+    ctx.fillRect(0,710,1280*Math.min(1,elapsed/16000),10);
+  };
+}
+$('video-export').onclick = () => {
+  if (working || !hasComparison()) return;
+  let stream;
+  try {
+    const mime = ['video/mp4;codecs=avc1.42001f','video/webm;codecs=vp9','video/webm;codecs=vp8']
+      .find(type => window.MediaRecorder?.isTypeSupported(type));
+    if (!mime) throw Error('当前浏览器不支持本地视频编码，请使用新版 Chrome 或 Edge。');
+    const canvas = node('canvas');canvas.width=1280;canvas.height=720;
+    const paint = videoLayout(snapshot(),canvas);
+    paint(0);
+    stream=canvas.captureStream(24);
+    const recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:2500000});
+    const chunks=[];
+    let cancelled=false, frame, started;
+    recorder.ondataavailable = event => { if(event.data.size) chunks.push(event.data); };
+    recorder.onerror = () => { cancelled=true; statusExport('视频编码失败，请重试。'); };
+    recorder.onstop = () => {
+      cancelAnimationFrame(frame);
+      stream.getTracks().forEach(track=>track.stop());
+      working=false;
+      recording=null;
+      refreshExports();
+      if (cancelled) return;
+      if (!chunks.length) { statusExport('浏览器未返回视频，请重试。'); return; }
+      const extension=mime.startsWith('video/mp4')?'mp4':'webm';
+      download(new Blob(chunks,{type:mime}),'deltareel.'+extension);
+      statusExport('已导出 '+extension.toUpperCase()+' 视频。');
+    };
+    recording=()=>{
+      cancelled=true;
+      cancelAnimationFrame(frame);
+      if(recorder.state!=='inactive') recorder.stop();
+      statusExport('视频导出已取消。');
+    };
+    recorder.start(1000);
+    working=true;
+    refreshExports();
+    const tick=now=>{
+      if (started==null) started=now;
+      const elapsed=now-started;
+      paint(elapsed);
+      statusExport('正在渲染 '+Math.min(16,Math.floor(elapsed/1000))+' / 16 秒。请保持页面可见。');
+      if (elapsed<16000 && !cancelled) frame=requestAnimationFrame(tick);
+      else if(recorder.state!=='inactive') recorder.stop();
+    };
+    frame=requestAnimationFrame(tick);
+    statusExport('正在准备视频。');
+  } catch(error) {
+    stream?.getTracks().forEach(track=>track.stop());
+    working=false; recording=null; refreshExports();
+    statusExport(error.message);
+  }
+};
+$('video-cancel').onclick=()=>recording?.();
+refreshExports();
+
+</script><style>
+[hidden]{display:none!important}a{color:inherit;text-underline-offset:3px}
+header{align-items:center}header strong{font-size:19px;letter-spacing:-.03em}.review-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+#share-panel{padding:9px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin:12px 0}#share-panel p{margin:8px 0;font-size:14px}
+#work-message:empty,#export-message:empty{display:none}
+#work-title{max-width:540px;margin:4px 0 12px}
+#status{font-size:14px;color:var(--muted);margin-top:14px}
+#stage{box-shadow:0 3px 0 #e4e2d8}
+#stage p:has(#command:empty),#caption:empty{display:none}
+#caption{margin-top:10px}
+#inputs .grid{align-items:start}
+#inputs fieldset label{margin-top:8px}
+#inputs fieldset label:first-of-type{margin-top:0}
+
+</style></body></html>
