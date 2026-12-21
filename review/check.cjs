@@ -1,13 +1,19 @@
 const assert = require('node:assert/strict');
 const path = require('node:path');
+const {existsSync} = require('node:fs');
 const fs = require('node:fs/promises');
 const os = require('node:os');
 const {pathToFileURL}=require('node:url');
 const {chromium}=require(process.env.DELTAREEL_PLAYWRIGHT||'playwright-core');
 
 async function run() {
-  const browser=await chromium.launch({executablePath:process.env.DELTAREEL_CHROME||
-    'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true});
+  const windowsChrome = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+  const fallback = process.platform==='win32' && !existsSync(chromium.executablePath())
+    && existsSync(windowsChrome) ? windowsChrome : undefined;
+  const browser=await chromium.launch({
+    executablePath:process.env.DELTAREEL_CHROME || fallback,
+    headless:true
+  });
   const folder=await fs.mkdtemp(path.join(os.tmpdir(),'deltareel-review-'));
   try {
     const page=await browser.newPage({offline:true,viewport:{width:1280,height:940},acceptDownloads:true});
@@ -17,8 +23,38 @@ async function run() {
     page.on('request',request=>{if(/^https?:/.test(request.url())) requests.push(request.url());});
     await page.goto(pathToFileURL(path.join(__dirname,'index.html')).href);
     await page.locator('#share-panel summary').click();
-    await page.screenshot({path:path.join(__dirname,'preview.png')});
+    if(process.env.DELTAREEL_REFRESH_PREVIEW==='1') {
+      await page.screenshot({path:path.join(__dirname,'preview.png')});
+    }
     assert.match(await page.locator('#cards').textContent(),/10.*0/s);
+    const captions=await page.evaluate(()=>{
+      const view=snapshot();
+      const canvas=document.createElement('canvas');
+      canvas.width=1280;canvas.height=720;
+      const ctx=canvas.getContext('2d',{alpha:false});
+      const fill=ctx.fillText.bind(ctx);
+      let draws=[];
+      ctx.fillText=(text,x,y,maxWidth)=>{
+        if(y>=650) draws.push({text,x,y,maxWidth,width:ctx.measureText(text).width});
+        if(maxWidth===undefined) fill(text,x,y);
+        else fill(text,x,y,maxWidth);
+      };
+      return ['A long conclusion needs more than one readable line. ',
+        '这是一段很长的结论，需要换行才能在画面内完整显示。'].map(sentence=>{
+        draws=[];
+        videoLayout({...view,observation:sentence.repeat(15)},canvas)(0);
+        return draws;
+      });
+    });
+    for(const lines of captions) {
+      assert.equal(lines.length,2);
+      assert.match(lines[1].text,/…$/);
+      for(const line of lines) {
+        assert.ok(line.width<=line.maxWidth,'Caption must fit before Canvas scales it');
+        assert.ok(line.x+line.maxWidth<=1280-58,'Caption must stay inside the right margin');
+        assert.ok(line.y+22<=710,'Caption must stay above the progress bar');
+      }
+    }
     for(const example of ['diagnostic','exit','bat','ripgrep','uv']) {
       await page.locator('#example').selectOption(example);
       assert.equal(await page.locator('#result').isVisible(),true);

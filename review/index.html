@@ -573,21 +573,36 @@ function fitLines(ctx,text,width) {
   }
   return result;
 }
+function wrapCaption(ctx,text,maxWidth) {
+  const lines=fitLines(ctx,text,maxWidth);
+  if (lines.length<=2) return lines;
+  const last=Array.from(lines[1].trimEnd());
+  while (last.length && ctx.measureText(last.join('')+'…').width>maxWidth) last.pop();
+  return [lines[0],last.join('')+'…'];
+}
 function videoLayout(view,canvas) {
   const ctx = canvas.getContext('2d',{alpha:false});
   const width=522;
-  ctx.font='30px system-ui';
-  const title=fitLines(ctx,view.title,1140);
+  const margin=58;
+  const maxWidth=canvas.width-2*margin;
+  const headlineFont='bold 30px system-ui';
+  const captionFont='22px system-ui';
+  ctx.font=headlineFont;
+  const title=wrapCaption(ctx,view.title,maxWidth);
+  const conclusion=wrapCaption(ctx,view.observation,maxWidth);
+  ctx.font=captionFont;
+  const caption=wrapCaption(ctx,view.observation,maxWidth);
   ctx.font='21px Consolas, monospace';
   const boxes=sides.map(key=>{
     const side=view[key];
     const command=fitLines(ctx,side.command ? '$ '+side.command : '',width);
     const lines=fitLines(ctx,side.rows.length ? side.rows.map(row=>row.line+'  '+row.text).join('\n')
       : '⟨无对应行⟩',width);
-    if (command.length>3 || lines.length>8) throw Error('所选命令或原文较长。请选择较短的差异，或导出可滚动的分享页。');
+    if (command.length>3 || lines.length>8) {
+      throw Error(side.name+'内容超出视频版面。命令最多 3 行，输出最多 8 行（按折行后计）。请选择较短的差异，或导出分享页。');
+    }
     return {label:sideLabel(side),command,lines,exit:side.exit};
   });
-  const conclusion=fitLines(ctx,view.observation,1140);
   return (elapsed)=>{
     const scene=Math.min(3,Math.floor(elapsed/4000));
     const phase=Math.min(1,(elapsed-scene*4000)/300);
@@ -599,7 +614,7 @@ function videoLayout(view,canvas) {
     ctx.fillStyle='#171914';ctx.font='bold 23px system-ui';
     ctx.fillText('DeltaReel   /   '+view.channel,58,35);
     ctx.fillRect(58,76,1164,2);
-    ctx.font='bold 30px system-ui';
+    ctx.font=headlineFont;
     const titleForScene = [title,['旧版运行记录'],['新版运行记录'],conclusion][scene];
     linesAt(titleForScene,58,103+lift,33);
     boxes.forEach((box,i)=>{
@@ -620,8 +635,9 @@ function videoLayout(view,canvas) {
         linesAt(box.lines,x+22,360,27);
       }
     });
-    ctx.font='22px system-ui';
-    ctx.fillText(scene===3 ? '已对照所选运行记录' : view.observation,58,650);
+    ctx.font=captionFont;
+    const footer=scene===3 ? ['已对照所选运行记录'] : caption;
+    footer.forEach((line,i)=>ctx.fillText(line,margin,650+i*26,maxWidth));
     ctx.fillRect(0,710,1280*Math.min(1,elapsed/16000),10);
   };
 }

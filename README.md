@@ -1,5 +1,19 @@
 # DeltaReel
 
+**Turn two CLI outputs into a 20-second release demo.**
+
+Compare two runs, see what changed in stdout, stderr, or the exit status, and jump back to the source lines. Open the [offline review build](review/index.html) in Chrome or Edge to try a built-in example or load your own output. Export an offline share page or a 16-second video.
+
+![DeltaReel review build showing the old and new outputs side by side](review/preview.png)
+
+![A frame from a DeltaReel video showing the before and after exit statuses](review/video-preview.png)
+
+This is an offline prototype and review build with no telemetry and no watermark. CLI commands are planned.
+
+[Watch the original demo](demo/zero.mp4) · [Read the plan](PLAN.md) · [简体中文](#简体中文) · [MIT License](LICENSE)
+
+## 简体中文
+
 DeltaReel 将两版命令行运行记录做成可回查的变化对照。可以比较标准输出、标准错误和退出码，再导出离线网页或短视频。
 
 ## 体验评测版

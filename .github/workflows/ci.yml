@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Rebuild offline pages
+        run: |
+          python prototype/build.py
+          python review/build.py
+          git diff --exit-code
+      - name: Install Chromium
+        run: |
+          npm install --prefix "$RUNNER_TEMP/deltareel-check" --no-audit --no-fund playwright-core@1.66.1
+          node "$RUNNER_TEMP/deltareel-check/node_modules/playwright-core/cli.js" install --with-deps chromium
+      - name: Check review build
+        run: |
+          export DELTAREEL_PLAYWRIGHT="$RUNNER_TEMP/deltareel-check/node_modules/playwright-core"
+          node review/check.cjs
